@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { buildMonthGrid, toDateId } from '../utils/dateHelpers';
 import { fmtR } from '../utils/backtestView';
 import MonthTiles from './MonthTiles';
+import WeekList, { summariseWeeks } from './WeekList';
 
 // P&L calendar for the backtest journal, in R. Days view = one month of day
 // boxes; Months view = the year's twelve monthly totals. `daily` is
@@ -56,6 +57,7 @@ export default function PeriodCalendar({ daily, title = 'Calendar', selectedDay 
         <b>{title}</b>
         <div className="cal-toggle" role="group" aria-label="Calendar view">
           <button type="button" className={mode === 'days' ? 'active' : ''} aria-pressed={mode === 'days'} onClick={() => setMode('days')}>Days</button>
+          <button type="button" className={mode === 'weeks' ? 'active' : ''} aria-pressed={mode === 'weeks'} onClick={() => setMode('weeks')}>Weeks</button>
           <button type="button" className={mode === 'months' ? 'active' : ''} aria-pressed={mode === 'months'} onClick={() => setMode('months')}>Months</button>
         </div>
       </div>
@@ -69,6 +71,9 @@ export default function PeriodCalendar({ daily, title = 'Calendar', selectedDay 
             <div className="mt-year"><b>{label}</b><span className={month && month.v > 0 ? 'pos' : month && month.v < 0 ? 'neg' : ''}>{month ? `${fmtR(month.v)} · ${month.count} entr${month.count === 1 ? 'y' : 'ies'}` : 'Nothing logged'}</span></div>
             <button type="button" className="mt-nav" onClick={() => step(1)} aria-label="Next month">›</button>
           </div>
+          {mode === 'weeks' ? (
+            <WeekList weeks={summariseWeeks(weeks, (id) => daily[id])} fmt={fmtR} />
+          ) : (<>
           <div className="pc-weekdays">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <span key={d}>{d}</span>)}<span className="pc-wk-h">Week</span></div>
           <div className="pc-grid" key={prefix}>
             {weeks.map((week, wi) => {
@@ -86,6 +91,7 @@ export default function PeriodCalendar({ daily, title = 'Calendar', selectedDay 
               );
             })}
           </div>
+          </>)}
         </>
       )}
     </div>

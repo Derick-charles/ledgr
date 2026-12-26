@@ -1,3 +1,4 @@
+import CountUp from './CountUp';
 import { useState } from 'react';
 import { useOffline } from '../hooks/useOffline';
 import { countdownLabel, doneThisWeek, fmtR, overview, startLabel } from '../utils/backtestView';
@@ -101,10 +102,10 @@ export default function E8Prep({ items, prep, savePrep }) {
           </div>
         </div>
         <div className="bt-stat-grid bt-pool">
-          <div className="bt-stat"><b>{all.entries}</b><span>Entries{all.missed ? ` · ${all.missed} missed` : ''}</span></div>
-          <div className="bt-stat"><b>{all.entries ? `${all.winRate}%` : '—'}</b><span>Win rate</span></div>
-          <div className="bt-stat"><b className={all.netR > 0 ? 'pos' : all.netR < 0 ? 'neg' : ''}>{all.entries ? fmtR(all.netR) : '—'}</b><span>Net result</span></div>
-          <div className="bt-stat"><b>{all.entries ? `${all.expectancy.toFixed(2)}R` : '—'}</b><span>Expectancy</span></div>
+          <div className="bt-stat"><b><CountUp value={all.entries} /></b><span>Entries{all.missed ? ` · ${all.missed} missed` : ''}</span></div>
+          <div className="bt-stat"><b>{all.entries ? <CountUp value={all.winRate} format={(v) => `${Math.round(v)}%`} /> : '—'}</b><span>Win rate</span></div>
+          <div className="bt-stat"><b className={all.netR > 0 ? 'pos' : all.netR < 0 ? 'neg' : ''}>{all.entries ? <CountUp value={all.netR} format={fmtR} /> : '—'}</b><span>Net result</span></div>
+          <div className="bt-stat"><b>{all.entries ? <CountUp value={all.expectancy} format={(v) => `${v.toFixed(2)}R`} /> : '—'}</b><span>Expectancy</span></div>
         </div>
         <div className="bt-prep-title" style={{ marginTop: 14 }}>Sessions that meet each check</div>
         <ul className="bt-check-list">

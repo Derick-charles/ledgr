@@ -9,7 +9,7 @@ import MergeModal from './MergeModal';
 const NAV_GROUPS = [
   { label: 'Journal', items: ['Dashboard', 'Trade Log', 'Daily Journal', 'Notebook'] },
   { label: 'Insight', items: ['Reports', 'Calendar'] },
-  { label: 'Progress', items: ['Achievements'] },
+  { label: 'Progress', items: ['Goals', 'Achievements'] },
 ];
 
 const BACKTEST_NAV = [

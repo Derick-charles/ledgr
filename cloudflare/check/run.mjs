@@ -78,6 +78,19 @@ ok('R2 emptied', env.objects.size === 0);
 
 const merge = await call('POST', '/api/merge', { action: 'create' }, other.c);
 ok('merge code', merge.s === 200, merge.s);
+// goals
+const g0 = await call('GET', '/api/goals', null, cookie);
+ok('goals start empty', g0.s === 200 && Array.isArray(g0.b.goals) && g0.b.goals.length === 0, g0.s);
+const g1 = await call('PUT', '/api/goals', { goals: [
+  { id: 'a', scope: 'year', period: '2027', journal: 'live', kind: 'auto', metric: 'profit', target: 5000, title: 'Make $5,000' },
+  { scope: 'month', period: '2027-01', kind: 'manual', title: 'Save $500', done: true, doneAt: '2027-01-20' },
+  { scope: 'month', period: '2027-13', kind: 'manual', title: 'bad period' },
+  { scope: 'year', period: '2027', kind: 'auto', metric: 'nonsense', target: 1, title: 'bad metric' },
+] }, cookie);
+ok('goals saved, bad ones dropped', g1.s === 200 && g1.b.goals.length === 2, g1.s + ' ' + JSON.stringify(g1.b).slice(0, 120));
+ok('goals read back', (await call('GET', '/api/goals', null, cookie)).b.goals.length === 2);
+ok('goals are private to each user', (await call('GET', '/api/goals', null, other.c)).b.goals.length === 0);
+ok('goals need sign-in', (await call('GET', '/api/goals')).s === 401);
 ok('unknown api route', (await call('GET', '/api/nope')).s === 404);
 ok('max db calls in one request', env.stats.max <= 50, env.stats.max);
 console.log('max db calls in a request:', env.stats.max, ' max bound values:', env.stats.maxParams);

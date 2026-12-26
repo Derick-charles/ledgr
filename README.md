@@ -310,3 +310,18 @@ Roomier spacing (sessions ↔ calendar, cards, detail page); on desktop an open 
 
 ## v30
 The backtest P&L calendar has a **Week** column (that week's total in R). The sidebar's account links (Sync now, Merge accounts, Security, Clean up unused images, Sign out) now live in one **Account** button at the bottom of the sidebar that opens a window; an amber dot on it means no recovery code has been made yet. "Show all" in the day filter is a proper button. (The live journal calendar already had week totals.)
+
+## v31
+Numbers count up when a page opens (win rate, net result etc.; off for "reduce motion"); the R curve shades drawdown and draws the profit-target and drawdown-limit lines from the session's rules, with a legend; both P&L calendars (live and backtest) have a **Weeks** view; clearer "nothing here yet" panels with a button for the next step; faint text colours raised for readability, mainly Glass Cockpit, and Slate Daylight's green and red.
+
+## v32
+On the sessions home page, click a day with entries in the all-sessions P&L calendar to show only the sessions that have entries on that day (click it again or use "Show all").
+
+## v33 (1.4.0): heatmap, goals, recaps, daily tips
+
+- **Trading heatmap** replaces the Win/Loss Streaks panel (`components/TradeHeatmap.jsx`). A whole year of trading days as squares (green/red, darker = bigger), year switcher, the four streak numbers on top (now for the year shown), hover tooltip, click opens the day. On phones the squares are hidden: streaks stay, plus a "Previous trading day" card (or the day tapped in the P&L calendar) with an Open day button.
+- **Goals** (`components/GoalsPanel.jsx`, `utils/goals.js`, `hooks/useGoals.js`, `netlify/functions/goals.js`). Yearly and monthly goals for Live or Backtests. Auto goals follow your numbers (profit, R, win rate, trades, green days, mistake-free trades, max trades a day, challenges passed) and are stamped with a completion date the first time they are met. Manual goals are ticked by hand. Goals belong to the person (all accounts together), stored as `goals:<userId>` in the settings store.
+- **Recaps** (`components/RecapPanel.jsx`, `RecapModal.jsx`, `utils/recap.js`, `utils/shareImage.js`). Monthly recap and Year in Review as story slides, with a Summary view, Live/Backtests switch, Private mode (R only, no dollar amounts) and a downloadable share image (made in the browser, 1080x1350 PNG).
+- **Daily tip popup** (`components/TipPopup.jsx`, `utils/insights.js`, `utils/tips.js`). Once a day when the journal opens: a rule-based observation from the last 90 days of trades (bigger trades after losses, overtrading days, hardest weekday, costliest mistake, clean vs tagged trades) or a general tip. Free, offline, no AI. Turn off from the popup or Account. "Seen today" and "off" are remembered per device (localStorage).
+- Cloudflare check now covers `/api/goals` (`npm run check:cf`).
+- Not covered by automated tests: the full Dashboard page (components were tested one at a time with mocked data).

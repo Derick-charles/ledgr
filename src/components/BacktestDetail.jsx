@@ -6,6 +6,8 @@ import { clickable } from '../utils/a11y.js';
 import EntryForm from './EntryForm';
 import PeriodCalendar from './PeriodCalendar';
 import EntryView from './EntryView';
+import CountUp from './CountUp';
+import EmptyState from './EmptyState';
 import { reportError } from '../utils/errorBus';
 
 const PLAY_BIG = (
@@ -30,27 +32,49 @@ function Hero({ item }) {
   );
 }
 
-// Cumulative R, with the starting line. A glance at the shape of the run.
-function RCurve({ results }) {
-  const pts = useMemo(() => {
+// Cumulative R. Red shading is how far below its previous high the run sat
+// (the drawdown); the dashed lines are the profit target and the drawdown floor
+// from the session's rules, in R (1R = the risk per trade).
+function RCurve({ results, rules, riskPct }) {
+  const m = useMemo(() => {
     const rs = results.every((t) => t[0]) ? [...results].sort((a, b) => (a[0] < b[0] ? -1 : 1)) : results;
-    let eq = 0;
-    return [0, ...rs.map(([, r]) => (eq += r))];
-  }, [results]);
+    let eq = 0, peak = 0;
+    const pts = [0], peaks = [0];
+    rs.forEach(([, r]) => { eq += r; peak = Math.max(peak, eq); pts.push(eq); peaks.push(peak); });
+    const unit = riskPct > 0 ? riskPct : 1;
+    const target = rules && rules.target ? rules.target / unit : null;
+    const ddR = rules && rules.maxDD ? rules.maxDD / unit : null;
+    const trailing = !rules || rules.ddType !== 'static';
+    const floors = ddR === null ? null : pts.map((_, i) => (trailing ? peaks[i] : 0) - ddR);
+    return { pts, peaks, target, ddR, floors, trailing };
+  }, [results, rules, riskPct]);
+  const { pts, peaks, target, ddR, floors, trailing } = m;
   if (pts.length < 3) return null;
-  const W = 600, H = 120, pad = 6;
-  const lo = Math.min(...pts), hi = Math.max(...pts);
+  const W = 600, H = 150, pad = 8;
+  const all = [...pts, ...(target !== null ? [target] : []), ...(floors ? [Math.min(...floors)] : [])];
+  const lo = Math.min(...all), hi = Math.max(...all);
   const span = hi - lo || 1;
   const x = (i) => pad + (i / (pts.length - 1)) * (W - pad * 2);
   const y = (v) => H - pad - ((v - lo) / span) * (H - pad * 2);
-  const d = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const line = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const shade = `${line(peaks)} ${pts.map((v, i) => `L${x(pts.length - 1 - i).toFixed(1)},${y(pts[pts.length - 1 - i]).toFixed(1)}`).join(' ')} Z`;
+  const hasDD = pts.some((v, i) => v < peaks[i]);
   return (
     <div className="bt-card-block">
       <div className="bt-block-title">R curve <span>{pts.length - 1} trades</span></div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="bt-rcurve" role="img" aria-label="Cumulative R over the backtest">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="bt-rcurve" role="img" aria-label="Cumulative R over the backtest, with the profit target and drawdown limit">
+        {hasDD && <path d={shade} fill="var(--negative)" fillOpacity="0.16" stroke="none" />}
         <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity="0.2" strokeDasharray="3 4" />
-        <path d={d} fill="none" stroke="var(--cyan)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        {target !== null && <line x1={pad} x2={W - pad} y1={y(target)} y2={y(target)} stroke="var(--positive)" strokeOpacity="0.7" strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+        {floors && <path d={trailing ? line(floors) : `M${pad},${y(floors[0])} L${W - pad},${y(floors[0])}`} fill="none" stroke="var(--negative)" strokeOpacity="0.7" strokeDasharray="5 4" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+        <path d={line(pts)} fill="none" stroke="var(--cyan)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
+      <div className="bt-legend">
+        <span><i style={{ background: 'var(--cyan)' }} />Result</span>
+        {target !== null && <span><i className="dash" style={{ color: 'var(--positive)' }} />Target {target.toFixed(1)}R</span>}
+        {ddR !== null && <span><i className="dash" style={{ color: 'var(--negative)' }} />{trailing ? 'Trailing' : 'Static'} drawdown limit {ddR.toFixed(1)}R</span>}
+        {hasDD && <span><i style={{ background: 'var(--negative)', opacity: .35 }} />Drawdown</span>}
+      </div>
     </div>
   );
 }
@@ -107,7 +131,9 @@ function Entries({ entries, offline, locked, day, onClearDay, onNew, onOpen }) {
       )}
       {locked && <p className="bt-fine" style={{ marginTop: 0 }}>This session is closed, so its entries are locked. Reopen it to add or change them.</p>}
       {entries.length === 0 || list.length === 0 ? (
-        <p className="bt-prep-sub">{entries.length > 0 ? 'No entries on this day.' : 'No entries yet. Add each trade you backtest — the win rate, drawdown and checklist all update from them.'}</p>
+        entries.length === 0
+          ? <EmptyState icon="entries" title="No entries yet" action="+ New entry" onAction={onNew} disabled={offline || locked} hint={locked ? 'This session is closed — reopen it to add entries' : 'Adding an entry needs a connection'}>Add each trade you backtest. The win rate, drawdown, calendar and checklist all update from them.</EmptyState>
+          : <EmptyState icon="search" title="No entries on this day" action="Show all" onAction={onClearDay}>Pick another day on the calendar, or show every entry.</EmptyState>
       ) : (
         <>
         <div className="bt-grid bt-entry-grid">
@@ -223,12 +249,12 @@ export default function BacktestDetail({ item, rules: defaultRules, index, total
           </div>
 
           <div className="bt-stat-grid">
-            <div className="bt-stat"><b>{s.trades ? `${Math.round(s.winRate)}%` : '—'}</b><span>Win rate</span></div>
-            <div className="bt-stat"><b className={s.netR > 0 ? 'pos' : s.netR < 0 ? 'neg' : ''}>{s.trades ? fmtR(s.netR) : '—'}</b><span>Net result</span></div>
-            <div className="bt-stat"><b>{s.trades ? `${s.expectancy.toFixed(2)}R` : '—'}</b><span>Expectancy per trade</span></div>
-            <div className="bt-stat"><b>{s.trades ? `${(rules.ddType === 'static' ? s.lowR : s.maxDDR).toFixed(1)}R` : '—'}</b><span>Max drawdown</span></div>
+            <div className="bt-stat"><b>{s.trades ? <CountUp value={s.winRate} format={(v) => `${Math.round(v)}%`} /> : '—'}</b><span>Win rate</span></div>
+            <div className="bt-stat"><b className={s.netR > 0 ? 'pos' : s.netR < 0 ? 'neg' : ''}>{s.trades ? <CountUp value={s.netR} format={fmtR} /> : '—'}</b><span>Net result</span></div>
+            <div className="bt-stat"><b>{s.trades ? <CountUp value={s.expectancy} format={(v) => `${v.toFixed(2)}R`} /> : '—'}</b><span>Expectancy per trade</span></div>
+            <div className="bt-stat"><b>{s.trades ? <CountUp value={rules.ddType === 'static' ? s.lowR : s.maxDDR} format={(v) => `${v.toFixed(1)}R`} /> : '—'}</b><span>Max drawdown</span></div>
           </div>
-          {full && <RCurve results={full.results} />}
+          {full && <RCurve results={full.results} rules={phases[0] ? phases[0].rules : rules} riskPct={item.riskPct} />}
           {full && Object.keys(daily).length > 0 && <PeriodCalendar daily={daily} title="P&L calendar" selectedDay={day} onPickDay={(d) => setDay((cur) => (cur === d ? null : d))} />}
         </div>
 

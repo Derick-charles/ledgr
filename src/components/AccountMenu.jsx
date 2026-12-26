@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { setTipsOff, tipsOff } from '../utils/tips';
 import { useEscape } from '../hooks/useEscape.js';
 import { useOffline } from '../hooks/useOffline';
 import { api } from '../api';
@@ -28,6 +29,7 @@ export default function AccountMenu({ user, needsRecovery, onSecurity, onMerge, 
   const offline = useOffline();
   const [sync, setSync] = useState('idle'); // idle | busy | done | fail
   const timer = useRef(null);
+  const [tipsDisabled, setTipsDisabled] = useState(tipsOff());
   useEscape(onClose);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -54,6 +56,7 @@ export default function AccountMenu({ user, needsRecovery, onSecurity, onMerge, 
     { key: 'sync', icon: ICON.sync, title: sync === 'busy' ? 'Syncing…' : sync === 'done' ? 'Synced ✓' : sync === 'fail' ? "Couldn't sync — try again" : 'Sync now', hint: 'Refresh this device with your latest saved data', run: handleSync, disabled: offline || sync === 'busy' },
     { key: 'merge', icon: ICON.merge, title: 'Merge accounts', hint: 'Bring a duplicate account into this one', run: onMerge, disabled: offline },
     { key: 'security', icon: ICON.lock, title: 'Security', hint: needsRecovery ? 'No recovery code yet — make one' : 'Password and recovery code', run: onSecurity, disabled: offline, alert: needsRecovery },
+    { key: 'tips', icon: <span aria-hidden="true">💡</span>, title: `Daily tips: ${tipsDisabled ? 'Off' : 'On'}`, hint: tipsDisabled ? 'Tap to turn the daily psychology tip back on' : 'A short tip when you open the journal. Tap to turn off', run: () => { setTipsOff(!tipsDisabled); setTipsDisabled(!tipsDisabled); }, disabled: false },
     { key: 'clean', icon: ICON.clean, title: 'Clean up unused images', hint: 'Delete uploads nothing refers to', run: handleCleanup, disabled: offline },
   ];
 

@@ -6,7 +6,7 @@ import RevengeAlert from '../components/RevengeAlert';
 import BackupReminder from '../components/BackupReminder';
 import StatsRow from '../components/StatsRow';
 import EquityCurve from '../components/EquityCurve';
-import TradeStreaks from '../components/TradeStreaks';
+import TradeHeatmap from '../components/TradeHeatmap';
 import DailyPnLCalendar from '../components/DailyPnLCalendar';
 import RecentTrades from '../components/RecentTrades';
 import MistakeFrequency from '../components/MistakeFrequency';
@@ -24,6 +24,9 @@ import MonthNav from '../components/MonthNav';
 import ChallengeTracker from '../components/ChallengeTracker';
 import MilestonesPanel from '../components/MilestonesPanel';
 import CertificatesWall from '../components/CertificatesWall';
+import GoalsPanel from '../components/GoalsPanel';
+import TipPopup from '../components/TipPopup';
+import RecapPanel from '../components/RecapPanel';
 import { useAccounts, ALL_ACCOUNTS } from '../hooks/useAccounts';
 import { useTrades } from '../hooks/useTrades';
 import { useJournalEntry } from '../hooks/useJournalEntry';
@@ -88,6 +91,19 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
   // the point of logging it. Breakeven trades stay included everywhere —
   // they were genuinely taken, they just netted to zero.
   const executedTrades = useMemo(() => trades.filter((t) => t.side !== 'missed'), [trades]);
+  // The heatmap shows a whole year (default: this year), independent of the
+  // month being browsed. Its own fetch; refreshed whenever a trade changes.
+  const [heatYear, setHeatYear] = useState(today.getFullYear());
+  const { trades: yearTrades, reload: reloadYearTrades } = useTrades(activeAccountId, `${heatYear}-01-01`, `${heatYear}-12-31`);
+  const executedYearTrades = useMemo(() => yearTrades.filter((t) => t.side !== 'missed'), [yearTrades]);
+  // Day picked in the P&L calendar — feeds the phone's day card.
+  const [pickedDay, setPickedDay] = useState(null);
+  // The day popup can open a day outside the viewed month (heatmap, phone
+  // card), so it looks trades up in the month's list plus the year's.
+  const dayModalTrades = useMemo(() => {
+    const seen = new Set(trades.map((t) => t.id));
+    return [...trades, ...yearTrades.filter((t) => !seen.has(t.id))];
+  }, [trades, yearTrades]);
   // The day currently being browsed in Daily Journal/Affirmations — defaults
   // to today, but can be navigated to any past (or future) day to review or
   // edit that day's entry specifically.
@@ -159,6 +175,7 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
     // refresh it too so an edit or new trade shows up there immediately.
     reloadAllTrades();
     reloadHistoryTrades();
+    reloadYearTrades();
     closeTradeModal();
   }
 
@@ -173,6 +190,7 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
     }
     reloadAllTrades();
     reloadHistoryTrades();
+    reloadYearTrades();
   }
 
   // Editing needs that account's own mistake/POI tag lists, which aren't
@@ -183,6 +201,7 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
 
   return (
     <div className="app">
+      <TipPopup />
       <Sidebar user={user} onSignOut={onSignOut} view={journal} onViewChange={onJournalChange} />
       <main className="main">
         <TopBar
@@ -215,7 +234,10 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
           <div className="split-2col">
             <div>
               <EquityCurve trades={executedTrades} periodLabel={periodLabel} />
-              <TradeStreaks trades={executedTrades} />
+              <TradeHeatmap
+                trades={executedYearTrades} year={heatYear} onYear={setHeatYear}
+                pickedDay={pickedDay} onDayClick={setSelectedDay}
+              />
             </div>
             <div id="section-calendar">
               <DailyPnLCalendar
@@ -224,7 +246,7 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
                 onMonthPick={(year, monthIndex) => setView({ year, monthIndex })}
                 year={view.year}
                 monthIndex={view.monthIndex}
-                onDayClick={setSelectedDay}
+                onDayClick={(id) => { setPickedDay(id); setSelectedDay(id); }}
               />
             </div>
           </div>
@@ -284,6 +306,9 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
           )}
         </div>
 
+        <GoalsPanel />
+        <RecapPanel />
+
         <div id="section-achievements">
           {isAggregate ? (
             <div className="glass panel aggregate-notice">
@@ -318,7 +343,7 @@ export default function Dashboard({ user, onSignOut, journal, onJournalChange })
       {selectedDay && (
         <DayDetailModal
           dateId={selectedDay}
-          trades={trades}
+          trades={dayModalTrades}
           journalHistory={journalHistory}
           onClose={() => setSelectedDay(null)}
           mistakeColorMap={mistakeTags.colorMap}

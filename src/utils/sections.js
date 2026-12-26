@@ -8,6 +8,7 @@ export const SECTION_IDS = {
   Notebook: 'section-notebook',
   Reports: 'section-reports',
   Calendar: 'section-calendar',
+  Goals: 'section-goals',
   Achievements: 'section-achievements',
 };
 

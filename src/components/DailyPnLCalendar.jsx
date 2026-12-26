@@ -4,6 +4,7 @@ import { buildMonthGrid, toDateId } from '../utils/dateHelpers';
 import { fmtMoney } from '../utils/stats';
 import InfoTooltip from './InfoTooltip';
 import MonthTiles from './MonthTiles';
+import WeekList, { summariseWeeks } from './WeekList';
 
 function bucket(v) {
   const abs = Math.abs(v);
@@ -39,14 +40,17 @@ export default function DailyPnLCalendar({ trades, allTrades = [], year, monthIn
   return (
     <div className="glass panel" style={{ marginBottom: 14 }}>
       <div className="panel-head">
-        <h2>{mode === 'days' ? 'Daily' : 'Monthly'} P&amp;L <InfoTooltip text="Days: one box per trading day — click any day to see its trades and journal. Months: the whole year at a glance — click a month to jump to its days." /></h2>
+        <h2>{mode === 'days' ? 'Daily' : mode === 'weeks' ? 'Weekly' : 'Monthly'} P&amp;L <InfoTooltip text="Days: one box per trading day — click any day to see its trades and journal. Months: the whole year at a glance — click a month to jump to its days." /></h2>
         <div className="cal-toggle" role="group" aria-label="Calendar view">
           <button type="button" className={mode === 'days' ? 'active' : ''} aria-pressed={mode === 'days'} onClick={() => setMode('days')}>Days</button>
+          <button type="button" className={mode === 'weeks' ? 'active' : ''} aria-pressed={mode === 'weeks'} onClick={() => setMode('weeks')}>Weeks</button>
           <button type="button" className={mode === 'months' ? 'active' : ''} aria-pressed={mode === 'months'} onClick={() => setMode('months')}>Months</button>
         </div>
       </div>
       {mode === 'months' ? (
         <MonthTiles year={yr} byMonth={byMonth} fmt={fmtMoney} onYear={(n) => setYr((y) => y + n)} onPick={(y, m) => { onMonthPick && onMonthPick(y, m); setMode('days'); }} />
+      ) : mode === 'weeks' ? (
+        <WeekList weeks={summariseWeeks(weeks, (id) => (byDay[id] ? { v: byDay[id].pnl, count: byDay[id].count } : null))} fmt={fmtMoney} unit="trade" plural="trades" />
       ) : (<>
       <div className="scroll-hint">← Swipe to see full week + totals →</div>
       <div className="cal-scroll">
