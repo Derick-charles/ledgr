@@ -325,3 +325,11 @@ On the sessions home page, click a day with entries in the all-sessions P&L cale
 - **Daily tip popup** (`components/TipPopup.jsx`, `utils/insights.js`, `utils/tips.js`). Once a day when the journal opens: a rule-based observation from the last 90 days of trades (bigger trades after losses, overtrading days, hardest weekday, costliest mistake, clean vs tagged trades) or a general tip. Free, offline, no AI. Turn off from the popup or Account. "Seen today" and "off" are remembered per device (localStorage).
 - Cloudflare check now covers `/api/goals` (`npm run check:cf`).
 - Not covered by automated tests: the full Dashboard page (components were tested one at a time with mocked data).
+
+## v34 (1.5.0): finance journal, part 1
+A third journal next to Live and Backtests (sidebar switch: Live | Backtests | Finance), for personal money in KES.
+- Screens: Overview (saved this month, savings rate ring, income/spent/net worth/impulse tiles, where it went vs budget, 50/30/20, latest), Transactions (day groups, filters, search), Budget (monthly limit per category), Accounts (M-Pesa, bank, SACCO, crypto typed by hand, trading account, debts like Fuliza; net worth).
+- Quick add sheet (keypad, category, "why did you spend it" Needed/Planned/Impulse, account, date). Phone gets a bottom tab bar and a + button. Edit or delete by tapping an entry.
+- Payouts: saving income as "Payout" offers a 50/30/20 split. Nothing moves unless confirmed; confirming creates a transfer to the chosen savings account.
+- Storage: `fin-core:<user>` (accounts, balances, budgets, split rules) and `fin-tx:<user>:<YYYY-MM>` (one record per month) in the settings store. Balances are updated by the server on every save/delete. API: `/api/finance` (netlify/functions/finance.js, helpers in `_finance-utils.js`).
+- Not yet in this version: finance goals, recaps, streak page, daily money tips, Learn board (Kenya money/tax/growth lessons), and finance data in the backup file.

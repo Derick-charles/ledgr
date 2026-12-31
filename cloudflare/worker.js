@@ -21,10 +21,11 @@ import { handler as backtests } from '../netlify/functions/backtests.js';
 import { handler as sync } from '../netlify/functions/sync.js';
 import { handler as merge } from '../netlify/functions/merge.js';
 import { handler as goals } from '../netlify/functions/goals.js';
+import { handler as finance } from '../netlify/functions/finance.js';
 
 const ROUTES = {
   auth, accounts, trades, journal, certificates, checklist, lessons, media,
-  'mistake-tags': mistakeTags, 'poi-tags': poiTags, backup, backtests, sync, merge, goals,
+  'mistake-tags': mistakeTags, 'poi-tags': poiTags, backup, backtests, sync, merge, goals, finance,
 };
 
 const jsonResponse = (status, data) => new Response(JSON.stringify(data), {

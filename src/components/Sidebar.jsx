@@ -12,6 +12,9 @@ const NAV_GROUPS = [
   { label: 'Progress', items: ['Goals', 'Achievements'] },
 ];
 
+export const FINANCE_TABS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['budget', 'Budget'], ['accounts', 'Accounts']];
+const FINANCE_NAV = [{ label: 'Money', items: FINANCE_TABS.map(([id, label]) => ({ id, label, go: () => window.dispatchEvent(new CustomEvent('ledgr:fin-go', { detail: id })) })) }];
+
 const BACKTEST_NAV = [
   { label: 'Backtests', items: [
     { label: 'All backtests', go: () => window.dispatchEvent(new Event('ledgr:bt-home')) },
@@ -25,6 +28,12 @@ export default function Sidebar({ user, onSignOut, view = 'live', onViewChange }
   const [mergeOpen, setMergeOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [recoveryMade, setRecoveryMade] = useState(false);
+  const [finTab, setFinTab] = useState('overview'); // which finance screen is showing (the page tells us)
+  useEffect(() => {
+    const on = (e) => setFinTab(e.detail);
+    window.addEventListener('ledgr:fin-tab', on);
+    return () => window.removeEventListener('ledgr:fin-tab', on);
+  }, []);
   const [activeId, setActiveId] = useState(SECTION_IDS.Dashboard);
 
   // Scroll-spy: highlight whichever section is currently near the top of
@@ -83,6 +92,7 @@ export default function Sidebar({ user, onSignOut, view = 'live', onViewChange }
           <div className="view-switch" role="group" aria-label="Journal">
             <button type="button" className={view === 'live' ? 'active' : ''} aria-pressed={view === 'live'} onClick={() => { setOpen(false); view !== 'live' && onViewChange('live'); }}>Live</button>
             <button type="button" className={view === 'backtests' ? 'active' : ''} aria-pressed={view === 'backtests'} onClick={() => { setOpen(false); view !== 'backtests' && onViewChange('backtests'); }}>Backtests</button>
+            <button type="button" className={view === 'finance' ? 'active' : ''} aria-pressed={view === 'finance'} onClick={() => { setOpen(false); view !== 'finance' && onViewChange('finance'); }}>Finance</button>
           </div>
         )}
 
@@ -95,7 +105,16 @@ export default function Sidebar({ user, onSignOut, view = 'live', onViewChange }
           </div>
         ))}
 
-        {view !== 'backtests' && NAV_GROUPS.map((group) => (
+        {view === 'finance' && FINANCE_NAV.map((group) => (
+          <div key={group.label}>
+            <div className="nav-label">{group.label}</div>
+            {group.items.map((item) => (
+              <div key={item.id} className={`nav-item${finTab === item.id ? ' active' : ''}`} {...clickable(() => { item.go(); setOpen(false); })}>{item.label}</div>
+            ))}
+          </div>
+        ))}
+
+        {view === 'live' && NAV_GROUPS.map((group) => (
           <div key={group.label}>
             <div className="nav-label">{group.label}</div>
             {group.items.map((item) => (

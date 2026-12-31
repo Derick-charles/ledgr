@@ -91,6 +91,30 @@ ok('goals saved, bad ones dropped', g1.s === 200 && g1.b.goals.length === 2, g1.
 ok('goals read back', (await call('GET', '/api/goals', null, cookie)).b.goals.length === 2);
 ok('goals are private to each user', (await call('GET', '/api/goals', null, other.c)).b.goals.length === 0);
 ok('goals need sign-in', (await call('GET', '/api/goals')).s === 401);
+// finance journal
+const f0 = await call('GET', '/api/finance?months=2026-12', null, cookie);
+ok('finance starts empty', f0.s === 200 && f0.b.core.accounts.length === 0 && Array.isArray(f0.b.months['2026-12']), f0.s);
+const f1 = await call('PUT', '/api/finance', { core: { accounts: [
+  { id: 'mp', name: 'M-Pesa', kind: 'mpesa', balance: 10000 }, { id: 'bk', name: 'Bank', kind: 'bank', balance: 50000 },
+  { id: 'cc', name: 'Fuliza', kind: 'other', debt: true, balance: 2000 }, { name: 'no id', balance: 1 } ],
+  budgets: { food: 18000, 'bad key!': 5 } } }, cookie);
+ok('finance accounts saved, bad dropped', f1.s === 200 && f1.b.core.accounts.length === 3 && Object.keys(f1.b.core.budgets).length === 1, JSON.stringify(f1.b).slice(0, 100));
+const s1 = await call('POST', '/api/finance', { op: 'save', tx: { type: 'out', amount: 2800, date: '2026-12-27', account: 'mp', category: 'fun', why: 'impulse', note: 'Dinner' } }, cookie);
+ok('expense saved, balance moves', s1.s === 200 && s1.b.core.accounts.find((a) => a.id === 'mp').balance === 7200 && s1.b.list.length === 1, s1.s + JSON.stringify(s1.b).slice(0, 100));
+ok('finance save db calls stay low', s1.calls <= 12, s1.calls);
+const txid = s1.b.tx.id;
+const s2 = await call('POST', '/api/finance', { op: 'save', tx: { id: txid, type: 'out', amount: 3000, date: '2027-01-02', account: 'mp', category: 'fun' }, prevMonth: '2026-12' }, cookie);
+ok('edit moves month and fixes balance', s2.s === 200 && s2.b.core.accounts.find((a) => a.id === 'mp').balance === 7000, JSON.stringify(s2.b).slice(0, 100));
+const f2 = await call('GET', '/api/finance?months=2026-12,2027-01', null, cookie);
+ok('old month emptied, new month has it', f2.b.months['2026-12'].length === 0 && f2.b.months['2027-01'].length === 1);
+const s3 = await call('POST', '/api/finance', { op: 'save', tx: { type: 'transfer', amount: 5000, date: '2027-01-03', account: 'bk', toAccount: 'cc' } }, cookie);
+ok('transfer to a debt reduces what is owed', s3.s === 200 && s3.b.core.accounts.find((a) => a.id === 'cc').balance === 2000 - 5000, JSON.stringify(s3.b.core.accounts));
+ok('bad entry refused', (await call('POST', '/api/finance', { op: 'save', tx: { type: 'out', amount: -4, date: '2027-01-03', account: 'mp' } }, cookie)).s === 400);
+ok('unknown account refused', (await call('POST', '/api/finance', { op: 'save', tx: { type: 'out', amount: 4, date: '2027-01-03', account: 'zzz' } }, cookie)).s === 400);
+const d1 = await call('POST', '/api/finance', { op: 'delete', id: txid, month: '2027-01' }, cookie);
+ok('delete restores balance', d1.s === 200 && d1.b.core.accounts.find((a) => a.id === 'mp').balance === 10000, JSON.stringify(d1.b.core.accounts));
+ok('finance is private to each user', (await call('GET', '/api/finance?months=2027-01', null, other.c)).b.core.accounts.length === 0);
+ok('finance needs sign-in', (await call('GET', '/api/finance')).s === 401);
 ok('unknown api route', (await call('GET', '/api/nope')).s === 404);
 ok('max db calls in one request', env.stats.max <= 50, env.stats.max);
 console.log('max db calls in a request:', env.stats.max, ' max bound values:', env.stats.maxParams);

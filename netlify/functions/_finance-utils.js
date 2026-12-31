@@ -1,0 +1,81 @@
+// Pure helpers for the finance journal (kept apart from the handler so they can be tested).
+export const ACCOUNT_KINDS = ['cash', 'mpesa', 'bank', 'sacco', 'crypto', 'trading', 'savings', 'other'];
+export const MAX_ACCOUNTS = 30;
+export const MAX_TX_PER_MONTH = 2000;
+
+const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const money = (v) => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) ? n : null; };
+export const isDate = (s) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(s || ''));
+export const monthOf = (date) => String(date).slice(0, 7);
+export const isMonth = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s || ''));
+
+export const DEFAULT_RULES = { needs: 50, wants: 30, saves: 20 };
+
+export function cleanAccount(a) {
+  if (!a || typeof a !== 'object') return null;
+  const id = str(a.id, 60);
+  const name = str(a.name, 40);
+  const balance = money(a.balance);
+  if (!id || !name || balance === null || Math.abs(balance) > 1e12) return null;
+  return { id, name, kind: ACCOUNT_KINDS.includes(a.kind) ? a.kind : 'other', debt: !!a.debt, balance };
+}
+
+export function cleanCore(c) {
+  const accounts = [];
+  const seen = new Set();
+  for (const a of (Array.isArray(c && c.accounts) ? c.accounts : []).slice(0, MAX_ACCOUNTS)) {
+    const x = cleanAccount(a);
+    if (x && !seen.has(x.id)) { seen.add(x.id); accounts.push(x); }
+  }
+  const budgets = {};
+  if (c && c.budgets && typeof c.budgets === 'object') {
+    for (const [k, v] of Object.entries(c.budgets).slice(0, 40)) {
+      const n = money(v);
+      if (/^[a-z0-9-]{1,24}$/.test(k) && n !== null && n >= 0 && n <= 1e10) budgets[k] = n;
+    }
+  }
+  const r = (c && c.rules) || {};
+  let rules = { needs: Math.round(Number(r.needs)), wants: Math.round(Number(r.wants)), saves: Math.round(Number(r.saves)) };
+  if (![rules.needs, rules.wants, rules.saves].every((n) => Number.isFinite(n) && n >= 0 && n <= 100) || rules.needs + rules.wants + rules.saves !== 100) rules = { ...DEFAULT_RULES };
+  return { accounts, budgets, rules };
+}
+
+export function cleanTx(t) {
+  if (!t || typeof t !== 'object') return null;
+  const type = ['in', 'out', 'transfer'].includes(t.type) ? t.type : null;
+  const amount = money(t.amount);
+  if (!type || amount === null || amount <= 0 || amount > 1e10 || !isDate(t.date)) return null;
+  const account = str(t.account, 60);
+  if (!account) return null;
+  const out = {
+    id: str(t.id, 60), type, amount, date: t.date, account,
+    category: str(t.category, 24).toLowerCase().replace(/[^a-z0-9-]/g, '') || (type === 'in' ? 'income' : 'other'),
+    note: str(t.note, 120),
+    why: type === 'out' && ['needed', 'planned', 'impulse'].includes(t.why) ? t.why : null,
+    payout: type === 'in' && t.payout === true,
+  };
+  if (type === 'transfer') {
+    out.toAccount = str(t.toAccount, 60);
+    if (!out.toAccount || out.toAccount === account) return null;
+    out.category = 'transfer';
+  }
+  return out;
+}
+
+// How a transaction moves balances: { accountId: delta }.
+// A debt account's balance is "amount owed": spending on it raises what you owe.
+export function effect(tx, accounts) {
+  const debt = (id) => { const a = accounts.find((x) => x.id === id); return a && a.debt ? -1 : 1; };
+  const d = {};
+  const add = (id, v) => { d[id] = (d[id] || 0) + v; };
+  if (tx.type === 'in') add(tx.account, tx.amount * debt(tx.account));
+  else if (tx.type === 'out') add(tx.account, -tx.amount * debt(tx.account));
+  else { add(tx.account, -tx.amount * debt(tx.account)); add(tx.toAccount, tx.amount * debt(tx.toAccount)); }
+  return d;
+}
+
+// Applies (sign = 1) or reverses (sign = -1) a transaction on the accounts.
+export function applyTx(accounts, tx, sign = 1) {
+  const d = effect(tx, accounts);
+  return accounts.map((a) => (d[a.id] ? { ...a, balance: Math.round((a.balance + sign * d[a.id]) * 100) / 100 } : a));
+}
