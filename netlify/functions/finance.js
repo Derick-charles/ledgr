@@ -39,7 +39,14 @@ export const handler = protect(async (event, ctx) => {
         const have = core.sums[m];
         if ((!have && months[m].length) || (have && have.n !== months[m].length)) { core.sums[m] = monthSums(months[m]); fixed = true; }
       }
-      if (fixed) await settings.setJSON(coreKey(u), core);
+      if (fixed) {
+        // Re-read just before writing, and change only the totals, so a save that
+        // landed in between is never overwritten with an older copy.
+        const latest = await readCore(settings, u);
+        latest.sums = { ...latest.sums, ...Object.fromEntries(wanted.filter((m) => core.sums[m]).map((m) => [m, core.sums[m]])) };
+        await settings.setJSON(coreKey(u), latest);
+        core.accounts = latest.accounts; core.goals = latest.goals; core.budgets = latest.budgets;
+      }
       return json(200, { core, months });
     }
     if (event.httpMethod === 'PUT') {
@@ -92,6 +99,12 @@ export const handler = protect(async (event, ctx) => {
         await settings.setJSON(txKey(u, body.month), { tx: next });
         await settings.setJSON(coreKey(u), core);
         return json(200, { core, month: body.month, list: next });
+      }
+      if (body.op === 'goals') {
+        // Only the goals change; balances and entries are never touched by this.
+        core = cleanCore({ ...core, goals: body.goals });
+        await settings.setJSON(coreKey(u), core);
+        return json(200, { core });
       }
       return json(400, { error: 'Unknown action.' });
     }

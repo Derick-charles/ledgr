@@ -17,6 +17,7 @@ export function useFinance(month) {
   const [loading, setLoading] = useState(true);
   const have = useRef(new Set());
   const wanted = useRef([]);
+  const writes = useRef(0); // counts saves, so an older read can never overwrite a newer save
   wanted.current = [month];
 
   const load = useCallback(async ({ silent, all } = {}) => {
@@ -25,8 +26,10 @@ export function useFinance(month) {
     // the first load also checks the two months before, so the yearly totals are complete
     const need = first ? [...new Set([...base, shiftMonth(month, -1), shiftMonth(month, -2)])] : base;
     if (!need.length && !all) { setLoading(false); return; }
+    const stamp = writes.current;
     try {
       const data = await api.get(`/api/finance?months=${need.join(',')}`);
+      if (stamp !== writes.current) { setLoading(false); return load({ silent: true, all: true }); } // something was saved while this was loading: its answer is out of date, so ask again
       setCore(data.core);
       setMonths((prev) => ({ ...prev, ...data.months }));
       need.forEach((m) => have.current.add(m));
@@ -41,7 +44,9 @@ export function useFinance(month) {
   useLiveRefresh(() => load({ silent: true, all: true }));
 
   const save = useCallback(async (tx, prevMonth) => {
+    writes.current++;
     const data = await api.post('/api/finance', { op: 'save', tx, prevMonth });
+    writes.current++;
     setCore(data.core);
     have.current.add(data.month);
     setMonths((prev) => {
@@ -54,15 +59,29 @@ export function useFinance(month) {
 
   const remove = useCallback(async (tx) => {
     const m = tx.date.slice(0, 7);
+    writes.current++;
     const data = await api.post('/api/finance', { op: 'delete', id: tx.id, month: m });
+    writes.current++;
     setCore(data.core);
     setMonths((prev) => ({ ...prev, [m]: data.list }));
   }, []);
 
+  const saveGoals = useCallback(async (goals) => {
+    writes.current++;
+    setCore((c) => ({ ...c, goals }));
+    try {
+      const data = await api.post('/api/finance', { op: 'goals', goals });
+      writes.current++;
+      setCore(data.core);
+    } catch (e) { load({ all: true }); throw e; }
+  }, [load]);
+
   const saveCore = useCallback(async (next) => {
+    writes.current++;
     setCore(next);
     try {
       const data = await api.put('/api/finance', { core: next });
+      writes.current++;
       setCore(data.core);
     } catch (e) { load({ all: true }); throw e; }
   }, [load]);
@@ -76,5 +95,5 @@ export function useFinance(month) {
     return saveCore({ ...core, budgets });
   };
 
-  return { core, months, loading, save, remove, saveCore, addAccount, updateAccount, removeAccount, setBudget };
+  return { core, months, loading, save, remove, saveCore, saveGoals, addAccount, updateAccount, removeAccount, setBudget };
 }

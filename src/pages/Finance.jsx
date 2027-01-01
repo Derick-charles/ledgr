@@ -48,7 +48,7 @@ export default function Finance({ user, onSignOut, view, onViewChange }) {
       if (ev.reached) { changed = true; return { ...g, done: true, doneAt: today > periodEndId(g.scope, g.period) ? periodEndId(g.scope, g.period) : today }; }
       return g;
     });
-    if (changed) f.saveCore({ ...f.core, goals }).catch(() => {});
+    if (changed) f.saveGoals(goals).catch(() => {});
   }, [f.core.sums, f.core.accounts, f.core.goals, f.loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Trading days, for the "spending after a red day" tip (last 90 days).
@@ -116,7 +116,7 @@ export default function Finance({ user, onSignOut, view, onViewChange }) {
             {tab === 'transactions' && <Transactions month={month} core={f.core} months={f.months} onEdit={(t) => openAdd(t)} onAdd={() => openAdd()} />}
             {tab === 'budget' && <Budget month={month} core={f.core} months={f.months} setBudget={f.setBudget} />}
             {tab === 'accounts' && <Accounts core={f.core} addAccount={f.addAccount} updateAccount={f.updateAccount} removeAccount={f.removeAccount} />}
-            {tab === 'goals' && <Goals month={month} core={f.core} saveCore={f.saveCore} />}
+            {tab === 'goals' && <Goals month={month} core={f.core} saveGoals={f.saveGoals} />}
             {tab === 'recaps' && <Recaps month={month} core={f.core} onGo={go} />}
             {tab === 'streaks' && <Streaks month={month} core={f.core} />}
             {tab === 'learn' && <Learn month={month} />}

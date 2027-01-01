@@ -180,5 +180,5 @@
 .fin .btn-ghost, .fin-sheet-wrap .btn-ghost, .fin-pay .btn-ghost, .fin-tip .btn-ghost { background: transparent; border: 1px solid var(--glass-border); color: var(--text-primary); min-height: 44px; }
 .fin .btn-ghost:disabled { opacity: .4; }
 .fin-empty .btn { margin-top: 14px; }
-.fin-tip, .fin-pay { padding: 24px 26px; box-sizing: border-box; width: min(540px, calc(100vw - 24px)); }
-@media (max-width: 900px) { .fin-tip, .fin-pay { padding: 20px 18px; } .fin-tip-h { font-size: 22px; } .fin-tip-big > b { font-size: 44px; } }
+.modal-card.fin-tip, .modal-card.fin-pay { padding: 24px 26px; box-sizing: border-box; width: min(540px, calc(100vw - 24px)); }
+@media (max-width: 900px) { .modal-card.fin-tip, .modal-card.fin-pay { padding: 20px 18px; } .fin-tip-h { font-size: 22px; } .fin-tip-big > b { font-size: 44px; } }

@@ -119,6 +119,9 @@ ok('month totals kept after saving core', !!fg.b.core.sums, JSON.stringify(fg.b.
 const gs = await call('POST', '/api/finance', { op: 'save', tx: { type: 'out', amount: 700, date: '2027-01-05', account: 'mp', category: 'food' } }, cookie);
 ok('saving updates month totals', gs.s === 200 && gs.b.core.sums['2027-01'] && gs.b.core.sums['2027-01'].spent >= 700, JSON.stringify(gs.b.core.sums));
 ok('goal-save db calls stay low', gs.calls <= 12, gs.calls);
+const bal = (await call('GET', '/api/finance?months=2027-01', null, cookie)).b.core.accounts.find((a) => a.id === 'mp').balance;
+const gg = await call('POST', '/api/finance', { op: 'goals', goals: [{ id: 'g2', title: 'Spend under 9k', metric: 'spend-under', target: 9000, scope: 'month', period: '2027-01' }] }, cookie);
+ok('goals-only save keeps balances', gg.s === 200 && gg.b.core.goals.length === 1 && gg.b.core.accounts.find((a) => a.id === 'mp').balance === bal, JSON.stringify(gg.b.core.goals));
 ok('finance is private to each user', (await call('GET', '/api/finance?months=2027-01', null, other.c)).b.core.accounts.length === 0);
 ok('finance needs sign-in', (await call('GET', '/api/finance')).s === 401);
 ok('unknown api route', (await call('GET', '/api/nope')).s === 404);

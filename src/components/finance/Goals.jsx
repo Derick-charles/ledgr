@@ -61,7 +61,7 @@ function GoalRow({ goal, ev, onToggle, onDelete }) {
   );
 }
 
-export default function Goals({ month, core, saveCore }) {
+export default function Goals({ month, core, saveGoals }) {
   const today = toDateId();
   const year = month.slice(0, 4);
   const [form, setForm] = useState(null); // null | 'year' | 'month'
@@ -72,7 +72,7 @@ export default function Goals({ month, core, saveCore }) {
   const Y = evs(ys); const M = evs(ms);
   const doneCount = (L) => L.filter((x) => x.ev.state === 'done').length;
   const lastYearGoals = core.goals.filter((g) => g.scope === 'year' && g.period === String(Number(year) - 1));
-  const update = (goals) => saveCore({ ...core, goals });
+  const update = (goals) => saveGoals(goals);
   const toggle = (g) => update(core.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done, doneAt: !x.done ? today : null } : x)));
   const del = (g) => { if (window.confirm(`Delete the goal "${g.title}"?`)) update(core.goals.filter((x) => x.id !== g.id)); };
   const copy = () => update([...core.goals, ...lastYearGoals.map((g) => ({ ...g, id: newGoalId(), period: year, done: false, doneAt: null }))]);
