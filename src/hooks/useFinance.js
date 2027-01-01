@@ -4,7 +4,7 @@ import { registerFailedLoad } from '../utils/errorBus';
 import { useLiveRefresh } from './useLiveRefresh';
 import { shiftMonth } from '../utils/finance';
 
-const EMPTY_CORE = { accounts: [], budgets: {}, rules: { needs: 50, wants: 30, saves: 20 } };
+const EMPTY_CORE = { accounts: [], budgets: {}, rules: { needs: 50, wants: 30, saves: 20 }, goals: [], sums: {} };
 let counter = 0;
 const newAccountId = () => `acc-${Date.now().toString(36)}-${counter++}`;
 
@@ -17,10 +17,13 @@ export function useFinance(month) {
   const [loading, setLoading] = useState(true);
   const have = useRef(new Set());
   const wanted = useRef([]);
-  wanted.current = Array.from({ length: 6 }, (_, i) => shiftMonth(month, -i));
+  wanted.current = [month];
 
   const load = useCallback(async ({ silent, all } = {}) => {
-    const need = all ? wanted.current : wanted.current.filter((m) => !have.current.has(m));
+    const first = !have.current.size && !all;
+    const base = all ? wanted.current : wanted.current.filter((m) => !have.current.has(m));
+    // the first load also checks the two months before, so the yearly totals are complete
+    const need = first ? [...new Set([...base, shiftMonth(month, -1), shiftMonth(month, -2)])] : base;
     if (!need.length && !all) { setLoading(false); return; }
     try {
       const data = await api.get(`/api/finance?months=${need.join(',')}`);
@@ -33,8 +36,8 @@ export function useFinance(month) {
     } finally {
       setLoading(false);
     }
-  }, []);
-  useEffect(() => { load(); }, [load, month]);
+  }, [month]);
+  useEffect(() => { load(); }, [load]);
   useLiveRefresh(() => load({ silent: true, all: true }));
 
   const save = useCallback(async (tx, prevMonth) => {

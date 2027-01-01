@@ -12,7 +12,7 @@ const NAV_GROUPS = [
   { label: 'Progress', items: ['Goals', 'Achievements'] },
 ];
 
-export const FINANCE_TABS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['budget', 'Budget'], ['accounts', 'Accounts']];
+export const FINANCE_TABS = [['overview', 'Overview'], ['transactions', 'Transactions'], ['budget', 'Budget'], ['accounts', 'Accounts'], ['goals', 'Goals'], ['recaps', 'Recaps'], ['streaks', 'Streaks'], ['learn', 'Learn']];
 const FINANCE_NAV = [{ label: 'Money', items: FINANCE_TABS.map(([id, label]) => ({ id, label, go: () => window.dispatchEvent(new CustomEvent('ledgr:fin-go', { detail: id })) })) }];
 
 const BACKTEST_NAV = [

@@ -4,6 +4,7 @@ import CountUp from '../CountUp';
 import { Pill, Chip, Money, Ring, Spark, TxRow, Empty } from './parts';
 import { summarize, netWorth, kes, compact, monthName, shiftMonth, budgetState, journalStreak, daysInMonth } from '../../utils/finance';
 import { toDateId } from '../../utils/dateHelpers';
+import { totalsFor } from '../../utils/financeGoals';
 
 function Tile({ label, icon, color, value, tone, pill, spark }) {
   return (
@@ -17,12 +18,11 @@ function Tile({ label, icon, color, value, tone, pill, spark }) {
 
 export default function Overview({ month, core, months, onAdd, onEdit, onGo, firstName }) {
   const cur = months[month] || [];
-  const prev = months[shiftMonth(month, -1)] || [];
   const s = useMemo(() => summarize(cur, core.budgets), [cur, core.budgets]);
-  const p = useMemo(() => summarize(prev, core.budgets), [prev]);
+  const p = useMemo(() => totalsFor(core.sums || {}, 'month', shiftMonth(month, -1)), [core.sums, month]);
   const nw = netWorth(core.accounts);
-  const six = useMemo(() => Array.from({ length: 6 }, (_, i) => summarize(months[shiftMonth(month, i - 5)] || [])).reverse().reverse(), [months, month]);
-  const allDates = Object.values(months).flat().map((t) => t.date);
+  const six = useMemo(() => Array.from({ length: 6 }, (_, i) => totalsFor(core.sums || {}, 'month', shiftMonth(month, i - 5))), [core.sums, month]);
+  const allDates = Object.values(core.sums || {}).flatMap((x) => x.dates || []);
   const streak = journalStreak(allDates);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -63,6 +63,13 @@ export default function Overview({ month, core, months, onAdd, onEdit, onGo, fir
           </div>
         </div>
         <Ring pct={s.rate === null ? 0 : s.rate}><b>{s.rate === null ? '–' : `${s.rate}%`}</b></Ring>
+      </div>
+
+      <div className="fin-quick" aria-label="Shortcuts">
+        <button type="button" onClick={() => onGo('goals')}><Ico n="target" size={16} color="#3DDC97" />Goals</button>
+        <button type="button" onClick={() => onGo('recaps')}><Ico n="pie" size={16} color="#8B7FFF" />{monthName(month)} recap</button>
+        <button type="button" onClick={() => onGo('streaks')}><Ico n="flame" size={16} color="#FFB454" />Streak</button>
+        <button type="button" onClick={() => onGo('learn')}><Ico n="chart" size={16} color="#4FD8E8" />Learn</button>
       </div>
 
       <div className="fin-tiles">
@@ -111,8 +118,7 @@ export default function Overview({ month, core, months, onAdd, onEdit, onGo, fir
           </div>
           <div className="fin-card">
             <div className="fin-h"><h3><i style={{ background: '#3DDC97' }} />Latest</h3><button type="button" className="fin-link" onClick={() => onGo('transactions')}>See all</button></div>
-            {cur.length || prev.length ? [...cur].slice(0, 5).map((t) => <TxRow key={t.id} tx={t} accounts={core.accounts} onClick={() => onEdit(t)} />) : <Empty title="Nothing yet">Tap + to add your first entry.</Empty>}
-            {!cur.length && prev.length > 0 && <Empty title="Nothing this month yet">Tap + to add an entry.</Empty>}
+            {cur.length ? [...cur].slice(0, 5).map((t) => <TxRow key={t.id} tx={t} accounts={core.accounts} onClick={() => onEdit(t)} />) : <Empty title="Nothing yet">Tap + to add your first entry.</Empty>}
           </div>
         </div>
       </div>

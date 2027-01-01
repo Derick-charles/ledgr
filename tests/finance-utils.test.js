@@ -41,3 +41,28 @@ test('formatting and states', () => {
   assert.equal(shiftMonth('2026-12', 1), '2027-01');
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
 });
+
+import { evaluateGoal, totalsFor, periodOver, periodEndId } from '../src/utils/financeGoals.js';
+const sums = { '2026-12': { income: 100000, spent: 40000, impulse: 3000 }, '2026-11': { income: 100000, spent: 50000, impulse: 0 } };
+const base = { id: 'g', scope: 'month', period: '2026-12', done: false };
+test('goals: save ticks when reached', () => {
+  assert.equal(evaluateGoal({ ...base, metric: 'save', target: 50000 }, { sums, accounts: [] }, '2026-12-20').state, 'done');
+  assert.equal(evaluateGoal({ ...base, metric: 'save', target: 90000 }, { sums, accounts: [] }, '2026-12-20').state, 'progress');
+  assert.equal(evaluateGoal({ ...base, metric: 'save', target: 90000 }, { sums, accounts: [] }, '2027-01-02').state, 'missed');
+});
+test('goals: "under" goals only tick when the period ends; break at once when exceeded', () => {
+  const g = { ...base, metric: 'spend-under', target: 80000 };
+  assert.equal(evaluateGoal(g, { sums, accounts: [] }, '2026-12-20').state, 'progress');
+  assert.equal(evaluateGoal(g, { sums, accounts: [] }, '2027-01-01').state, 'done');
+  assert.equal(evaluateGoal({ ...g, target: 30000 }, { sums, accounts: [] }, '2026-12-20').state, 'missed');
+});
+test('goals: yearly totals, account, debt, manual, already done', () => {
+  assert.equal(totalsFor(sums, 'year', '2026').saved, 110000);
+  const accounts = [{ id: 'a', balance: 420000 }, { id: 'd', balance: 62000, debt: true }];
+  assert.equal(evaluateGoal({ id: 'x', scope: 'year', period: '2026', metric: 'account', account: 'a', target: 500000, done: false }, { sums, accounts }, '2026-12-20').pct, 84);
+  assert.equal(evaluateGoal({ id: 'x', scope: 'year', period: '2026', metric: 'debt', account: 'd', target: 0, done: false }, { sums, accounts }, '2026-12-20').state, 'progress');
+  assert.equal(evaluateGoal({ id: 'x', scope: 'year', period: '2026', metric: 'manual', done: false }, { sums, accounts }, '2026-12-20').state, 'manual');
+  assert.equal(evaluateGoal({ ...base, metric: 'save', target: 1, done: true, doneAt: '2026-12-01' }, { sums, accounts }, '2026-12-20').reached, false);
+  assert.equal(periodEndId('month', '2026-02'), '2026-02-28');
+  assert.equal(periodOver('year', '2026', '2027-01-01'), true);
+});

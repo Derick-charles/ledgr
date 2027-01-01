@@ -1,6 +1,6 @@
 import { stores, json, uuid } from './_blobs.js';
 import { protect } from './_auth.js';
-import { cleanCore, cleanTx, applyTx, monthOf, isMonth, MAX_TX_PER_MONTH, DEFAULT_RULES } from './_finance-utils.js';
+import { cleanCore, cleanTx, applyTx, monthOf, isMonth, monthSums, MAX_TX_PER_MONTH, DEFAULT_RULES } from './_finance-utils.js';
 
 // The personal finance journal. Everything belongs to the signed-in PERSON
 // (not a trading account). Storage, kept small on purpose:
@@ -17,7 +17,7 @@ const txKey = (u, m) => `fin-tx:${u}:${m}`;
 
 async function readCore(settings, userId) {
   const saved = await settings.get(coreKey(userId), { type: 'json' });
-  return saved ? cleanCore(saved) : { accounts: [], budgets: {}, rules: { ...DEFAULT_RULES } };
+  return saved ? cleanCore(saved) : { accounts: [], budgets: {}, rules: { ...DEFAULT_RULES }, goals: [], sums: {} };
 }
 async function readMonth(settings, userId, m) {
   const saved = await settings.get(txKey(userId, m), { type: 'json' });
@@ -33,11 +33,19 @@ export const handler = protect(async (event, ctx) => {
       const core = await readCore(settings, u);
       const months = {};
       await Promise.all(wanted.map(async (m) => { months[m] = await readMonth(settings, u, m); }));
+      // Keep the monthly totals honest (first load after an update, or after an old save).
+      let fixed = false;
+      for (const m of wanted) {
+        const have = core.sums[m];
+        if ((!have && months[m].length) || (have && have.n !== months[m].length)) { core.sums[m] = monthSums(months[m]); fixed = true; }
+      }
+      if (fixed) await settings.setJSON(coreKey(u), core);
       return json(200, { core, months });
     }
     if (event.httpMethod === 'PUT') {
       const body = JSON.parse(event.body || '{}');
-      const core = cleanCore(body.core);
+      const existing = await readCore(settings, u);
+      const core = cleanCore({ ...body.core, sums: existing.sums });
       await settings.setJSON(coreKey(u), core);
       return json(200, { core });
     }
@@ -67,6 +75,8 @@ export const handler = protect(async (event, ctx) => {
           await settings.setJSON(txKey(u, prevMonth), { tx: oldList.filter((x) => x.id !== tx.id) });
         }
         list = [tx, ...list.filter((x) => x.id !== tx.id)].sort((a, b) => (a.date === b.date ? (b.createdAt || 0) - (a.createdAt || 0) : a.date < b.date ? 1 : -1));
+        core.sums[month] = monthSums(list);
+        if (old && prevMonth !== month) core.sums[prevMonth] = monthSums(oldList.filter((x) => x.id !== tx.id));
         await settings.setJSON(txKey(u, month), { tx: list });
         await settings.setJSON(coreKey(u), core);
         return json(200, { tx, core, month, list });
@@ -78,6 +88,7 @@ export const handler = protect(async (event, ctx) => {
         if (!old) return json(404, { error: 'Entry not found.' });
         core.accounts = applyTx(core.accounts, old, -1);
         const next = list.filter((x) => x.id !== body.id);
+        core.sums[body.month] = monthSums(next);
         await settings.setJSON(txKey(u, body.month), { tx: next });
         await settings.setJSON(coreKey(u), core);
         return json(200, { core, month: body.month, list: next });

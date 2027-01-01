@@ -38,3 +38,23 @@ test('cleanCore fixes a bad 50/30/20 split and drops junk', () => {
   assert.deepEqual(c.budgets, { food: 100 });
   assert.deepEqual(c.rules, { needs: 50, wants: 30, saves: 20 });
 });
+
+import { monthSums, cleanGoal } from '../netlify/functions/_finance-utils.js';
+test('monthSums totals a month, ignores transfers in the money totals, keeps daily spending', () => {
+  const s = monthSums([
+    { type: 'in', amount: 1000, date: '2026-12-01', category: 'payout' },
+    { type: 'out', amount: 200, date: '2026-12-02', category: 'food', why: 'impulse' },
+    { type: 'out', amount: 100, date: '2026-12-02', category: 'fun' },
+    { type: 'transfer', amount: 50, date: '2026-12-03', account: 'a', toAccount: 'b' },
+  ]);
+  assert.equal(s.income, 1000); assert.equal(s.spent, 300); assert.equal(s.impulse, 200); assert.equal(s.n, 4);
+  assert.deepEqual(s.daily, { '2026-12-02': 300 });
+  assert.deepEqual(s.dates, ['2026-12-01', '2026-12-02', '2026-12-03']);
+  assert.equal(s.cats.food, 200);
+});
+test('cleanGoal keeps good goals and drops bad ones', () => {
+  assert.equal(cleanGoal({ id: 'g', title: 'Save', scope: 'month', period: '2026-12', metric: 'save', target: 5000 }).target, 5000);
+  assert.equal(cleanGoal({ id: 'g', title: 'Save', scope: 'month', period: '2026-13', metric: 'save', target: 5 }), null);
+  assert.equal(cleanGoal({ id: 'g', title: 'X', scope: 'year', period: '2026', metric: 'nope', target: 5 }), null);
+  assert.equal(cleanGoal({ id: 'g', title: 'Tick', scope: 'year', period: '2026', metric: 'manual', done: true, doneAt: '2026-05-01' }).doneAt, '2026-05-01');
+});

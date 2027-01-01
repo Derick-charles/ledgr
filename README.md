@@ -333,3 +333,11 @@ A third journal next to Live and Backtests (sidebar switch: Live | Backtests | F
 - Payouts: saving income as "Payout" offers a 50/30/20 split. Nothing moves unless confirmed; confirming creates a transfer to the chosen savings account.
 - Storage: `fin-core:<user>` (accounts, balances, budgets, split rules) and `fin-tx:<user>:<YYYY-MM>` (one record per month) in the settings store. Balances are updated by the server on every save/delete. API: `/api/finance` (netlify/functions/finance.js, helpers in `_finance-utils.js`).
 - Not yet in this version: finance goals, recaps, streak page, daily money tips, Learn board (Kenya money/tax/growth lessons), and finance data in the backup file.
+
+## v35 (1.6.0) — Finance journal, parts 2–4
+- **Goals**: yearly and monthly goals (save, savings rate, spend/impulse under, net worth, account, debt, manual). Auto goals tick themselves; "under" goals only tick once the period ends. Copy last year's goals.
+- **Recaps**: month recap (5 slides) and year review (6 slides), Hide amounts, Copy summary.
+- **Streaks**: flame streak, year heatmap of logged days, badges.
+- **Learn**: 12-month Kenya money/tax/growth curriculum, 83-tip library, daily tip popup (can be turned off). Tips adapt: after-red-trading-day spending, impulse share, over-budget categories.
+- Server keeps per-month totals (`core.sums`) so recaps/streaks load fast; rebuilt automatically when missing.
+- Not yet: finance in backup/CSV export, evening reminder, swipe gestures.

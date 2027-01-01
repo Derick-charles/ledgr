@@ -113,6 +113,12 @@ ok('bad entry refused', (await call('POST', '/api/finance', { op: 'save', tx: { 
 ok('unknown account refused', (await call('POST', '/api/finance', { op: 'save', tx: { type: 'out', amount: 4, date: '2027-01-03', account: 'zzz' } }, cookie)).s === 400);
 const d1 = await call('POST', '/api/finance', { op: 'delete', id: txid, month: '2027-01' }, cookie);
 ok('delete restores balance', d1.s === 200 && d1.b.core.accounts.find((a) => a.id === 'mp').balance === 10000, JSON.stringify(d1.b.core.accounts));
+const fg = await call('PUT', '/api/finance', { core: { accounts: f1.b.core.accounts, budgets: {}, goals: [{ id: 'g1', title: 'Save 50k', metric: 'save', target: 50000, scope: 'year', period: '2027' }, { id: 'bad' }] } }, cookie);
+ok('goals saved, bad dropped', fg.s === 200 && fg.b.core.goals.length === 1 && fg.b.core.goals[0].target === 50000, JSON.stringify(fg.b.core.goals));
+ok('month totals kept after saving core', !!fg.b.core.sums, JSON.stringify(fg.b.core.sums));
+const gs = await call('POST', '/api/finance', { op: 'save', tx: { type: 'out', amount: 700, date: '2027-01-05', account: 'mp', category: 'food' } }, cookie);
+ok('saving updates month totals', gs.s === 200 && gs.b.core.sums['2027-01'] && gs.b.core.sums['2027-01'].spent >= 700, JSON.stringify(gs.b.core.sums));
+ok('goal-save db calls stay low', gs.calls <= 12, gs.calls);
 ok('finance is private to each user', (await call('GET', '/api/finance?months=2027-01', null, other.c)).b.core.accounts.length === 0);
 ok('finance needs sign-in', (await call('GET', '/api/finance')).s === 401);
 ok('unknown api route', (await call('GET', '/api/nope')).s === 404);
